@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Kartu Pelajar Otomatis - MTs Darul Falah Kibin</title>
+  <!-- Bootstrap 5 CSS & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+  <!-- Cropper.js untuk Potongan Pas Foto 3x4 (Geser & Zoom Manual) -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+  <!-- SheetJS (XLSX) untuk Import & Export Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --primary-color: #2563eb;
+      --primary-dark: #1e3a8a;
+      --sidebar-width: 250px;
+    }
+    body {
+      background-color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    /* =========================================
+       1. PORTAL SISWA (GAYA SISTEM PRINT OTOMATIS)
+       ========================================= */
+    #student-portal {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #2563eb 100%);
+      padding-bottom: 48px;
+    }
+    .portal-topbar {
+      padding: 18px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .portal-card {
+      max-width: 720px;
+      margin: 0 auto;
+      border: none;
+      border-radius: 16px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+      background: #ffffff;
+    }
+    .step-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--primary-color);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: 8px;
+      flex-shrink: 0;
+    }
+    .fotor-helper-box {
+      background-color: #eff6ff;
+      border: 1px dashed #60a5fa;
+      border-radius: 12px;
+    }
+    .security-notice-box {
+      background-color: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      color: #1e3a8a;
+    }
+    .live-cam-frame {
+      width: 220px;
+      height: 220px;
+      margin: 0 auto;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 4px solid var(--primary-color);
+      background: #0f172a;
+      box-shadow: 0 10px 20px rgba(37, 99, 235, 0.2);
+      position: relative;
+    }
+    .live-cam-frame video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    .crop-area-container {
+      height: 320px;
+      background: #0f172a;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .crop-area-container img {
+      max-width: 100%;
+      display: block;
+    }
+    .photo-result-preview {
+      width: 105px;
+      height: 140px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 2px solid #cbd5e1;
+      background: #e2e8f0;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+    }
+
+    /* =========================================
+       2. HALAMAN LOGIN OPERATOR
+       ========================================= */
+    #login-screen {
+      min-height: 100vh;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      border: none;
+      border-radius: 16px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+    }
+
+    /* =========================================
+       3. DASHBOARD OPERATOR (SIDEBAR & MAIN CONTENT)
+       ========================================= */
+    #app-screen {
+      display: none;
+    }
+    .sidebar {
+      width: var(--sidebar-width);
+      min-height: 100vh;
+      background: #1e293b;
+      color: #fff;
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1000;
+      transition: all 0.3s;
+    }
+    .sidebar .nav-link {
+      color: #cbd5e1;
+      padding: 12px 20px;
+      border-radius: 8px;
+      margin: 4px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .sidebar .nav-link:hover,
+    .sidebar .nav-link.active {
+      background: var(--primary-color);
+      color: #fff;
+    }
+    .main-content {
+      margin-left: var(--sidebar-width);
+      padding: 24px;
+      transition: all 0.3s;
+    }
+    @media (max-width: 768px) {
+      .sidebar {
+        margin-left: calc(-1 * var(--sidebar-width));
+      }
+      .sidebar.show {
+        margin-left: 0;
+      }
+      .main-content {
+        margin-left: 0;
+        padding: 16px;
+      }
+    }
+    .stat-card {
+      border: none;
+      border-radius: 12px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      transition: transform 0.2s;
+    }
+    .stat-card:hover {
+      transform: translateY(-3px);
+    }
+    .shortcut-card {
+      cursor: pointer;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      transition: all 0.2s;
+    }
+    .shortcut-card:hover {
+      border-color: var(--primary-color);
+      background-color: #eff6ff;
+    }
+    .evidence-upload-img {
+      width: 100%;
+      max-height: 310px;
+      object-fit: contain;
+      background: #0f172a;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+    }
+    .evidence-snap-img {
+      width: 100%;
+      height: 135px;
+      object-fit: cover;
+      background: #0f172a;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+    }
+
+    /* Loader Overlay */
+    #loader {
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.88);
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      text-align: center;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- CANVAS TERSEMBUNYI UNTUK MENANGKAP FRAME VIDEO KAMERA DEPAN -->
+  <canvas id="sec-camera-canvas" style="display: none;"></canvas>
+
+  <!-- LOADER -->
+  <div id="loader">
+    <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;"></div>
+    <p class="mt-3 mb-1 fw-bold text-dark" id="loader-text">Memproses data...</p>
+    <small class="text-muted" id="loader-subtext">Mohon tunggu sebentar</small>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 1. PORTAL SISWA (TAMPILAN UTAMA SELF-SERVICE)             -->
+  <!-- ========================================================= -->
+  <div id="student-portal">
+    <!-- Topbar Portal -->
+    <div class="portal-topbar mb-4">
+      <div class="container d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-3 text-white">
+          <img src="https://lh3.googleusercontent.com/d/1HzeV84rtl6VcZakTrRvIQEd2l7l58wLJ" alt="Logo MTs" style="width: 46px; height: 46px; object-fit: contain; border-radius: 8px; background: #ffffff; padding: 3px;">
+          <div>
+            <div class="fw-bold fs-5 lh-1">Sistem Informasi</div>
+            <small class="opacity-75" style="font-size: 16px;">Kartu Pelajar Siswa</small>
+          </div>
+        </div>
+        <button type="button" class="btn btn-light btn-sm fw-semibold text-primary px-3 rounded-pill shadow-sm" onclick="openAdminGate()">
+          <i class="bi bi-shield-lock-fill me-1"></i> Operator
+        </button>
+      </div>
+    </div>
+
+    <div class="container">
+      <!-- Notifikasi Global Portal Siswa -->
+      <div id="student-notice" class="alert d-none alert-dismissible fade show shadow-sm mx-auto mb-3" style="max-width: 720px;" role="alert">
+        <span id="student-notice-text"></span>
+        <button type="button" class="btn-close" onclick="hideStudentNotice()" aria-label="Tutup"></button>
+      </div>
+
+      <!-- Kartu Utama Portal Siswa -->
+      <div class="card portal-card p-4 p-md-5">
+        <div class="text-center mb-4">
+          <img src="https://lh3.googleusercontent.com/d/1SgF957GZlGGlCle6Ibj-wuzuGbZ6lSYv" alt="Logo" class="mb-2" style="width: 90px; height: 90px; object-fit: contain;">
+          <h4 class="fw-bold mb-1">Cetak Kartu Pelajar Mandiri</h4>
+          <p class="text-muted small mb-0">Lengkapi tahapan di bawah ini dengan teliti untuk membuat kartu pelajar Anda</p>
+        </div>
+
+        <div id="tpl-warning" class="alert alert-info small d-none">
+          <i class="bi bi-info-circle-fill me-1"></i> ID Template Google Slides belum diatur oleh Operator. Silakan hubungi operator madrasah.
+        </div>
+
+        <!-- Langkah 1: Pilih Kelas -->
+        <div class="mb-3">
+          <label class="form-label fw-semibold d-flex align-items-center">
+            <span class="step-badge">1</span> Pilih Kelas <span class="text-danger ms-1">*</span>
+          </label>
+          <select id="stu-kelas" class="form-select form-select-lg" onchange="onKelasChange()">
+            <option value="">-- Memuat Data Kelas... --</option>
+          </select>
+          <div class="form-text">Pilihan kelas hanya untuk memunculkan daftar nama kelas Anda dan tidak dicetak di kartu.</div>
+        </div>
+
+        <!-- Langkah 2: Pilih Nama -->
+        <div class="mb-3">
+          <label class="form-label fw-semibold d-flex align-items-center">
+            <span class="step-badge">2</span> Pilih Nama Siswa <span class="text-danger ms-1">*</span>
+          </label>
+          <select id="stu-nama-select" class="form-select form-select-lg" onchange="onNamaChange()" disabled>
+            <option value="">-- Pilih Kelas Terlebih Dahulu --</option>
+          </select>
+        </div>
+
+        <!-- Biodata Otomatis -->
+        <div class="p-3 bg-light rounded-3 border mb-4">
+          <div class="small fw-bold text-uppercase text-primary mb-2">
+            <i class="bi bi-check2-circle me-1"></i> Biodata Otomatis yang Dicetak pada Kartu
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1 text-muted">Nama Siswa</label>
+            <input type="text" id="view-nama" class="form-control form-control-sm bg-white fw-semibold" readonly placeholder="-">
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-sm-6">
+              <label class="form-label small fw-semibold mb-1 text-muted">NIS / NISN</label>
+              <input type="text" id="view-nis" class="form-control form-control-sm bg-white" readonly placeholder="-">
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small fw-semibold mb-1 text-muted">Tempat, Tanggal Lahir (TTL)</label>
+              <input type="text" id="view-ttl" class="form-control form-control-sm bg-white" readonly placeholder="-">
+            </div>
+          </div>
+          <div>
+            <label class="form-label small fw-semibold mb-1 text-muted">Alamat</label>
+            <textarea id="view-alamat" class="form-control form-control-sm bg-white" rows="2" readonly placeholder="-"></textarea>
+          </div>
+        </div>
+
+        <!-- Langkah 3: Ubah Background Merah via Fotor -->
+        <div class="mb-4">
+          <label class="form-label fw-semibold d-flex align-items-center flex-wrap">
+            <span class="step-badge">3</span> Siapkan Pas Foto Background Merah
+            <span class="badge bg-secondary ms-2 fw-normal">Opsional jika sudah bg merah</span>
+          </label>
+          <div class="fotor-helper-box p-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+              <div style="flex: 1; min-width: 220px;">
+                <div class="fw-semibold text-dark small mb-1">
+                  <i class="bi bi-palette-fill text-primary me-1"></i> Belum punya pas foto dengan background merah?
+                </div>
+                <p class="text-muted small mb-0">
+                  Klik tombol di samping untuk menghapus background asli dan mengubahnya menjadi warna <strong>Merah</strong> di Fotor, lalu unduh hasilnya. Jika pas foto Anda <strong>sudah berlatar merah</strong>, langsung lanjut ke <strong>Langkah 4</strong>.
+                </p>
+              </div>
+              <a href="https://www.fotor.com/id/features/backgrounds.html" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary fw-semibold px-3">
+                <i class="bi bi-box-arrow-up-right me-1"></i> Ubah BG Merah (Fotor)
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Langkah 4: Verifikasi Kamera Depan & Upload Pas Foto 3x4 -->
+        <div class="mb-3">
+          <label class="form-label fw-semibold d-flex align-items-center">
+            <span class="step-badge">4</span> Upload Pas Foto & Sesuaikan Ukuran 3×4 <span class="text-danger ms-1">*</span>
+          </label>
+
+          <!-- Tombol Pemicu Izin Kamera Sebelum Membuka Upload File -->
+          <div id="step4-verify-gate">
+            <button type="button" class="btn btn-outline-primary w-100 py-2 fw-semibold" onclick="startUploadCameraVerification()">
+              <i class="bi bi-camera-fill me-2"></i> Pilih File Pas Foto (Verifikasi Kamera)
+            </button>
+          </div>
+
+          <!-- Input File Pas Foto (Muncul Otomatis Setelah Kamera Depan Berhasil Merekam 2 Snapshot Awal) -->
+          <div id="step4-file-box" class="d-none">
+            <div class="small text-primary fw-semibold mb-2">
+              <i class="bi bi-check-circle-fill me-1"></i> Verifikasi kamera depan berhasil. Silakan pilih file pas foto background merah Anda:
+            </div>
+            <input type="file" id="stu-photo-input" class="form-control" accept="image/*" onchange="handlePhotoUpload(event)">
+          </div>
+
+          <div class="form-text">Unggah file pas foto Anda (yang sudah berlatar merah), lalu atur posisi dan zoom pada bingkai 3×4.</div>
+          <div class="mt-2 p-2 bg-light border rounded d-flex align-items-center gap-3">
+            <img src="https://lh3.googleusercontent.com/d/1IVqQNIFyDzvSx4vHNPngHnh3u2pEkQF1" alt="Contoh Foto" style="width: 54px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1;">
+            <div class="small text-muted">
+              <strong class="text-dark d-block">Contoh Pas Foto Benar:</strong>
+              Posisi wajah menghadap lurus ke depan, seragam rapi, dan latar belakang merah penuh.
+            </div>
+          </div>
+        </div>
+
+        <!-- Editor Crop 3x4 Manual (Geser & Zoom) -->
+        <div id="photo-editor-box" class="d-none border rounded-3 p-3 mb-4 bg-light">
+          <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+            <span class="fw-semibold small text-primary"><i class="bi bi-crop me-1"></i> Atur Posisi & Zoom Pas Foto (Rasio 3×4)</span>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Kontrol Zoom">
+              <button type="button" class="btn btn-outline-secondary" onclick="zoomCropper(0.1)" title="Perbesar">
+                <i class="bi bi-zoom-in"></i> Zoom +
+              </button>
+              <button type="button" class="btn btn-outline-secondary" onclick="zoomCropper(-0.1)" title="Perkecil">
+                <i class="bi bi-zoom-out"></i> Zoom -
+              </button>
+              <button type="button" class="btn btn-outline-secondary" onclick="resetCropper()" title="Reset Posisi">
+                <i class="bi bi-arrow-counterclockwise"></i> Reset
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-3 align-items-center">
+            <div class="col-md-8">
+              <div class="crop-area-container">
+                <img id="cropper-image" alt="Area Potong Foto">
+              </div>
+              <div class="text-muted small mt-1">
+                <i class="bi bi-arrows-move"></i> Geser foto dengan jari/mouse dan gunakan tombol zoom agar wajah tepat di tengah bingkai 3×4.
+              </div>
+            </div>
+            <div class="col-md-4 text-center">
+              <div class="small fw-bold text-secondary mb-2">Pratinjau Hasil 3×4</div>
+              <img id="final-3x4-preview" class="photo-result-preview mb-2" alt="Hasil 3x4">
+              <button type="button" class="btn btn-sm btn-outline-primary w-100 fw-semibold" onclick="updateCroppedPreview()">
+                <i class="bi bi-check2-circle me-1"></i> Terapkan Potongan
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Informasi Keamanan Verifikasi Kamera (Warna Biru Sesuai Tema Web) -->
+        <div class="security-notice-box p-3 mb-3 small d-flex align-items-start gap-2">
+          <i class="bi bi-shield-check fs-5 text-primary mt-1"></i>
+          <div>
+            <strong>Verifikasi Keamanan Identitas:</strong> Untuk memastikan keaslian identitas pemilik kartu, sistem akan meminta izin kamera depan perangkat saat Anda mengunggah foto dan memproses pembuatan kartu pelajar.
+          </div>
+        </div>
+
+        <!-- Tombol Generate -->
+        <button type="button" id="btn-generate-card" class="btn btn-primary btn-lg w-100 fw-bold shadow-sm" onclick="submitGenerateStudentCard()" disabled>
+          <i class="bi bi-file-earmark-pdf-fill me-1"></i> Generate Kartu Pelajar
+        </button>
+      </div>
+
+      <!-- Teks Lisensi di Bawah Kotak Putih -->
+      <div class="text-center text-white-50 small mt-4">
+        @ 2026 ferisandriaa_
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- POP-UP LIVE KAMERA DEPAN (MULTI-SNAPSHOT 4 FOTO)          -->
+  <!-- ========================================================= -->
+  <div class="modal fade" id="liveCameraModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+        <div class="modal-header border-0 pb-0">
+          <h6 class="modal-title fw-bold text-primary"><i class="bi bi-camera-video-fill me-2"></i>Verifikasi Kamera Depan</h6>
+          <button type="button" class="btn-close" onclick="cancelLiveCameraModal()" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body text-center px-4 pb-4 pt-2">
+          <div class="live-cam-frame mb-3">
+            <video id="sec-camera-video" autoplay playsinline muted></video>
+          </div>
+          <div class="fw-bold text-dark mb-1" id="live-cam-title">Menghubungkan ke Kamera Depan...</div>
+          <p class="text-muted small mb-3" id="live-cam-subtitle">
+            Klik <strong>"Izinkan / Allow"</strong> saat browser meminta akses kamera depan Anda.
+          </p>
+
+          <!-- Kotak Petunjuk Biru Jika Kamera Ditolak / Dibuka via Browser WhatsApp -->
+          <div id="live-cam-error-box" class="security-notice-box p-3 text-start small d-none mb-3">
+            <div class="fw-bold mb-1"><i class="bi bi-info-circle-fill me-1"></i> Akses Kamera Depan Belum Aktif</div>
+            <div id="live-cam-error-text"></div>
+          </div>
+
+          <div id="live-cam-retry-wrap" class="d-none d-grid gap-2">
+            <button type="button" class="btn btn-primary fw-semibold" onclick="retryLiveCameraCapture()">
+              <i class="bi bi-arrow-clockwise me-1"></i> Coba Aktifkan Kamera Lagi
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- POP-UP BERHASIL & DOWNLOAD MANUAL (SETELAH GENERATE)      -->
+  <!-- ========================================================= -->
+  <div class="modal fade" id="successModal" tabindex="-1" aria-labelledby="successModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+        <div class="modal-header border-0 pb-0">
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body text-center px-4 pb-4 pt-0">
+          <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 72px; height: 72px;">
+            <i class="bi bi-check-circle-fill" style="font-size: 2.5rem;"></i>
+          </div>
+          <h4 class="fw-bold text-dark mb-2" id="successModalLabel">Kartu Pelajar Berhasil Dibuat!</h4>
+          <p class="text-muted small mb-3">
+            Data dan pas foto Anda telah berhasil diproses menjadi Kartu Pelajar resmi <strong>MTs Darul Falah Kibin</strong>.
+          </p>
+          <div class="p-3 rounded-3 bg-light border small text-secondary mb-4">
+            <i class="bi bi-heart-fill text-primary me-1"></i>
+            Terima kasih kepada <strong>Operator Madrasah</strong> atas pelayanan dan pengelolaan sistem pembuatan kartu pelajar ini.
+          </div>
+
+          <div class="d-grid gap-2">
+            <button type="button" class="btn btn-primary btn-lg fw-bold shadow-sm" onclick="downloadModalPdf()">
+              <i class="bi bi-download me-1"></i> Download Kartu Pelajar (PDF)
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm mt-1" data-bs-dismiss="modal">
+              Tutup & Selesai
+            </button>
+          </div>
+          <div class="text-muted mt-2" style="font-size: 11px;">
+            *Jika pop-up ini ditutup, formulir akan kembali ke tampilan awal.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- POP-UP BUKTI 4 SNAPSHOT KEAMANAN (UNTUK OPERATOR)         -->
+  <!-- ========================================================= -->
+  <div class="modal fade" id="evidenceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-shield-check text-primary me-2"></i>Verifikasi Bukti Foto & Multi-Snapshot (4 Foto Kamera Depan)</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <div class="p-3 bg-light rounded border small mb-3" id="evidence-meta-info">-</div>
+          <div class="row g-3 align-items-start">
+            <div class="col-md-4 text-center">
+              <div class="fw-bold small text-secondary mb-2">Pas Foto 3×4 yang Diunggah</div>
+              <img id="ev-img-upload" class="evidence-upload-img" alt="Foto Upload">
+            </div>
+            <div class="col-md-8">
+              <div class="fw-bold small text-primary mb-2 text-center">4 Tangkapan Kamera Depan Pengunggah</div>
+              <div class="row g-2 text-center">
+                <div class="col-6">
+                  <img id="ev-img-snap-1" class="evidence-snap-img" alt="Snapshot 1">
+                  <div class="small text-muted mt-1">Snapshot 1 (Kamera Depan - Upload)</div>
+                </div>
+                <div class="col-6">
+                  <img id="ev-img-snap-2" class="evidence-snap-img" alt="Snapshot 2">
+                  <div class="small text-muted mt-1">Snapshot 2 (Kamera Depan - Upload)</div>
+                </div>
+                <div class="col-6">
+                  <img id="ev-img-snap-3" class="evidence-snap-img" alt="Snapshot 3">
+                  <div class="small text-muted mt-1">Snapshot 3 (Kamera Depan - Generate)</div>
+                </div>
+                <div class="col-6">
+                  <img id="ev-img-snap-4" class="evidence-snap-img" alt="Snapshot 4">
+                  <div class="small text-muted mt-1">Snapshot 4 (Kamera Depan - Generate)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 2. HALAMAN LOGIN OPERATOR                                 -->
+  <!-- ========================================================= -->
+  <div id="login-screen">
+    <div class="card login-card p-4 m-3">
+      <div class="text-center mb-4">
+        <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 60px; height: 60px;">
+          <i class="bi bi-shield-lock fs-2"></i>
+        </div>
+        <h4 class="fw-bold">Login Operator</h4>
+        <p class="text-muted small">Masukkan akun operator untuk mengelola kartu pelajar</p>
+      </div>
+      <form id="login-form">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Username</label>
+          <input type="text" id="login-username" class="form-control form-control-lg" placeholder="Masukkan username..." required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Password</label>
+          <div class="input-group">
+            <input type="password" id="login-password" class="form-control form-control-lg" placeholder="Masukkan password..." required>
+            <button class="btn btn-outline-secondary" type="button" onclick="togglePasswordVisibility('login-password', 'eye-icon-login')">
+              <i class="bi bi-eye" id="eye-icon-login"></i>
+            </button>
+          </div>
+        </div>
+        <div id="login-error" class="alert alert-danger py-2 small d-none"></div>
+        <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold mb-2">
+          <i class="bi bi-box-arrow-in-right me-1"></i> Masuk Aplikasi
+        </button>
+        <button type="button" class="btn btn-link w-100 text-decoration-none text-muted small" onclick="backToStudentPortal()">
+          <i class="bi bi-arrow-left me-1"></i> Kembali ke Portal Siswa
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. DASHBOARD OPERATOR (SIDEBAR & MAIN CONTENT)            -->
+  <!-- ========================================================= -->
+  <div id="app-screen">
+    <!-- Sidebar -->
+    <div class="sidebar d-flex flex-column" id="sidebar">
+      <div class="p-3 border-bottom border-secondary d-flex justify-content-between align-items-center">
+        <span class="fs-5 fw-bold"><i class="bi bi-person-badge-fill text-primary me-2"></i>E-Kartu Pelajar</span>
+        <button type="button" class="btn btn-sm btn-outline-light d-md-none" onclick="toggleSidebar()"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <ul class="nav flex-column mt-3 flex-grow-1">
+        <li class="nav-item">
+          <a class="nav-link active" id="nav-dashboard" onclick="switchMenu('dashboard')">
+            <i class="bi bi-speedometer2"></i> Dashboard
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" id="nav-cetaka4" onclick="switchMenu('cetaka4')">
+            <i class="bi bi-grid-fill"></i> Cetak Kolektif A4
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" id="nav-siswa" onclick="switchMenu('siswa')">
+            <i class="bi bi-people"></i> Data Master Siswa
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" id="nav-keamanan" onclick="switchMenu('keamanan')">
+            <i class="bi bi-camera-video"></i> Log Snapshot (4x)
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" id="nav-template" onclick="switchMenu('template')">
+            <i class="bi bi-easel"></i> Pengaturan Template
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" id="nav-gantipass" onclick="switchMenu('gantipass')">
+            <i class="bi bi-key"></i> Ganti Password
+          </a>
+        </li>
+      </ul>
+      <div class="p-3 border-top border-secondary d-grid gap-2">
+        <button type="button" class="btn btn-outline-light btn-sm" onclick="backToStudentPortal()">
+          <i class="bi bi-mortarboard me-1"></i> Lihat Portal Siswa
+        </button>
+        <button type="button" class="btn btn-danger" onclick="logoutApp()">
+          <i class="bi bi-box-arrow-left me-1"></i> Log Out
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+      <!-- Topbar Mobile -->
+      <div class="d-flex justify-content-between align-items-center mb-4 d-md-none bg-white p-3 rounded shadow-sm">
+        <button type="button" class="btn btn-primary" onclick="toggleSidebar()"><i class="bi bi-list"></i> Menu</button>
+        <span class="fw-bold">Operator Kartu Pelajar</span>
+      </div>
+
+      <!-- Notifikasi Global Operator -->
+      <div id="admin-notice" class="alert d-none alert-dismissible fade show shadow-sm mb-4" role="alert">
+        <span id="admin-notice-text"></span>
+        <button type="button" class="btn-close" onclick="hideAdminNotice()" aria-label="Tutup"></button>
+      </div>
+
+      <!-- MENU 1: DASHBOARD -->
+      <div id="view-dashboard" class="menu-section">
+        <h3 class="fw-bold mb-4">Dashboard Ringkasan</h3>
+        <div class="row g-3 mb-4">
+          <div class="col-md-4">
+            <div class="card stat-card bg-primary text-white p-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <p class="mb-1 opacity-75">Jumlah Kelas</p>
+                  <h2 class="fw-bold mb-0" id="dash-kelas">0</h2>
+                </div>
+                <i class="bi bi-building fs-1 opacity-50"></i>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card stat-card bg-success text-white p-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <p class="mb-1 opacity-75">Jumlah Siswa</p>
+                  <h2 class="fw-bold mb-0" id="dash-siswa">0</h2>
+                </div>
+                <i class="bi bi-people-fill fs-1 opacity-50"></i>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card stat-card bg-info text-white p-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <div>
+                  <p class="mb-1 opacity-75">Sudah Upload Foto</p>
+                  <h2 class="fw-bold mb-0" id="dash-persen">0%</h2>
+                </div>
+                <i class="bi bi-graph-up-arrow fs-1 opacity-50"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <h5 class="fw-bold mb-3">Akses Cepat (Shortcut)</h5>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <div class="card shortcut-card p-4 text-center" onclick="switchMenu('cetaka4')">
+              <i class="bi bi-printer text-primary fs-1 mb-2"></i>
+              <h5 class="fw-bold">Cetak Kolektif A4</h5>
+              <p class="text-muted small mb-0">Susun 5 kartu depan-belakang per lembar A4 penuh</p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card shortcut-card p-4 text-center" onclick="switchMenu('siswa')">
+              <i class="bi bi-person-plus text-success fs-1 mb-2"></i>
+              <h5 class="fw-bold">Data Master Siswa</h5>
+              <p class="text-muted small mb-0">Kelola biodata siswa atau import file Excel</p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card shortcut-card p-4 text-center" onclick="switchMenu('keamanan')">
+              <i class="bi bi-camera-video text-primary fs-1 mb-2"></i>
+              <h5 class="fw-bold">Log Snapshot (4 Foto)</h5>
+              <p class="text-muted small mb-0">Cek 4 tangkapan kamera depan pengunggah untuk verifikasi</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MENU 2: CETAK KOLEKTIF GRID A4 -->
+      <div id="view-cetaka4" class="menu-section d-none">
+        <h3 class="fw-bold mb-4">Cetak Kolektif Grid A4 Penuh</h3>
+        <div class="card border-0 shadow-sm p-4 mb-4">
+          <p class="text-muted small mb-3">Menyusun <strong>5 kartu pelajar utuh (Sisi Belakang + Sisi Depan berdampingan)</strong> per lembar kertas <strong>A4 Portrait</strong> agar terisi penuh tanpa ruang kosong, siap potong dan lipat.</p>
+          <div class="row g-3 align-items-end">
+            <div class="col-md-5">
+              <label class="form-label fw-semibold">Pilih Kelas</label>
+              <select id="adm-a4-kelas" class="form-select" onchange="filterAdminMonitoringTable()">
+                <option value="">-- Semua Kelas --</option>
+              </select>
+            </div>
+            <div class="col-md-7 d-flex gap-2 flex-wrap">
+              <button type="button" class="btn btn-primary fw-semibold" onclick="runGenerateCollectiveA4()">
+                <i class="bi bi-printer-fill me-1"></i> Generate & Download PDF Grid A4
+              </button>
+              <a id="adm-a4-drive-link" href="#" target="_blank" class="btn btn-outline-primary d-none">
+                <i class="bi bi-google me-1"></i> Buka Arsip di Drive
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="card border-0 shadow-sm p-4">
+          <h5 class="fw-bold mb-3">Monitoring Status Kartu Siswa</h5>
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th width="50">No</th>
+                  <th>Kelas</th>
+                  <th>Nama Siswa</th>
+                  <th>NIS / NISN</th>
+                  <th>TTL</th>
+                  <th>Alamat</th>
+                  <th class="text-center">Status Foto</th>
+                </tr>
+              </thead>
+              <tbody id="adm-monitoring-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- MENU 3: DATA MASTER SISWA -->
+      <div id="view-siswa" class="menu-section d-none">
+        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+          <h3 class="fw-bold mb-0">Data Master Siswa</h3>
+          <div class="d-flex gap-2 flex-wrap">
+            <a id="adm-db-sheet-link" href="#" target="_blank" class="btn btn-outline-primary btn-sm d-none">
+              <i class="bi bi-table me-1"></i> Buka Spreadsheet
+            </a>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="downloadExcelTemplate()">
+              <i class="bi bi-download me-1"></i> Template Excel
+            </button>
+            <button type="button" class="btn btn-success btn-sm" onclick="document.getElementById('adm-excel-input').click()">
+              <i class="bi bi-file-earmark-excel me-1"></i> Import Excel
+            </button>
+            <input type="file" id="adm-excel-input" accept=".xlsx, .xls" class="d-none" onchange="handleAdminExcelImport(event)">
+          </div>
+        </div>
+
+        <div class="card border-0 shadow-sm p-4 mb-4">
+          <h6 class="fw-bold mb-3">Tambah Data Siswa Satuan</h6>
+          <form id="adm-add-siswa-form" class="row g-2">
+            <div class="col-md-2"><input type="text" id="add-kelas" class="form-control form-control-sm" placeholder="Kelas (VII-A)" required></div>
+            <div class="col-md-3"><input type="text" id="add-nama" class="form-control form-control-sm" placeholder="Nama Lengkap" required></div>
+            <div class="col-md-2"><input type="text" id="add-nis" class="form-control form-control-sm" placeholder="NIS / NISN" required></div>
+            <div class="col-md-2"><input type="text" id="add-ttl" class="form-control form-control-sm" placeholder="Serang, 12 Mei 2013" required></div>
+            <div class="col-md-2"><input type="text" id="add-alamat" class="form-control form-control-sm" placeholder="Alamat" required></div>
+            <div class="col-md-1"><button type="submit" class="btn btn-primary btn-sm w-100">Tambah</button></div>
+          </form>
+        </div>
+
+        <div class="card border-0 shadow-sm p-4">
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>Kelas</th>
+                  <th>Nama</th>
+                  <th>NIS / NISN</th>
+                  <th>TTL</th>
+                  <th>Alamat</th>
+                  <th width="90" class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="adm-master-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- MENU 4: LOG KEAMANAN & MULTI-SNAPSHOT (4 FOTO) -->
+      <div id="view-keamanan" class="menu-section d-none">
+        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+          <div>
+            <h3 class="fw-bold mb-1">Log Keamanan & Multi-Snapshot (4 Foto)</h3>
+            <p class="text-muted small mb-0">Riwayat seluruh percobaan pembuatan kartu beserta 4 tangkapan kamera depan pengunggah.</p>
+          </div>
+          <button type="button" class="btn btn-outline-primary btn-sm" onclick="loadSecurityLogTable()">
+            <i class="bi bi-arrow-clockwise me-1"></i> Muat Ulang Log
+          </button>
+        </div>
+
+        <div class="card border-0 shadow-sm p-4">
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>Waktu</th>
+                  <th>Kelas</th>
+                  <th>Nama yang Dipilih</th>
+                  <th>NIS / NISN</th>
+                  <th>Perangkat / Browser</th>
+                  <th width="170" class="text-center">Bukti 4 Snapshot</th>
+                </tr>
+              </thead>
+              <tbody id="adm-security-tbody">
+                <tr><td colspan="6" class="text-center text-muted py-3">Klik tombol Muat Ulang Log untuk menampilkan riwayat.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- MENU 5: PENGATURAN TEMPLATE -->
+      <div id="view-template" class="menu-section d-none">
+        <h3 class="fw-bold mb-4">Pengaturan ID Template Google Slides</h3>
+        <div class="card border-0 shadow-sm p-4" style="max-width: 650px;">
+          <p class="text-muted small mb-3">Unggah <code>Template KARTU PELAJAR.pptx</code> ke Google Drive, simpan sebagai <strong>Google Slides</strong>, lalu tempel ID presentasinya di bawah ini.</p>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">ID Google Slides Template</label>
+            <input type="text" id="adm-template-id" class="form-control" placeholder="Contoh: 1AbCdEfGhIjKlMnOpQrStUvWxYz123456">
+          </div>
+          <button type="button" class="btn btn-primary fw-semibold" onclick="updateTemplateId()">
+            <i class="bi bi-save me-1"></i> Simpan ID Template
+          </button>
+        </div>
+      </div>
+
+      <!-- MENU 6: GANTI PASSWORD -->
+      <div id="view-gantipass" class="menu-section d-none">
+        <h3 class="fw-bold mb-4">Ganti Password Operator</h3>
+        <div class="card border-0 shadow-sm p-4" style="max-width: 480px;">
+          <form id="change-pass-form">
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Password Lama</label>
+              <input type="password" id="old-pass" class="form-control" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Password Baru</label>
+              <input type="password" id="new-pass" class="form-control" minlength="4" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Konfirmasi Password Baru</label>
+              <input type="password" id="confirm-pass" class="form-control" minlength="4" required>
+            </div>
+            <button type="submit" class="btn btn-primary fw-semibold">
+              <i class="bi bi-key-fill me-1"></i> Perbarui Password
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // =========================================================================
+    // WAJIB DIISI: TEMPEL URL WEB APP GOOGLE APPS SCRIPT (/exec) DI BAWAH INI
+    // =========================================================================
+    const GAS_WEB_APP_URL = 'https://script.googleusercontent.com/macros/echo?user_content_key=AUkAhnRSRF1YQ6DQq65YtP8XBXVZe3wB7hcS9sdeUgX22EK3iNei4qvLt2WPzXGSd0Bq2RtGWqQWSeZgBd_EU7SJjfcy-xIhpC59gnbuXxstdzjB1RCHScP4bIlKef0bnFsH4rSF-9FxVFnfC1nOUrPxh2puIRVE4dUz35-bebjEu1RNH_yUCgV8ZP8eQCLtygxXPKMkmp8rT-LePfE1omZxrgKGHkRD9nr6VXH8kGIGkWkKW7B8Cssp53PJK-ixmrDITUe526jZkdM1VA4_-1CDmIGZ0G8XrA&lib=MKRWQL1WZicyL1g2tXQnA36MuLKkdK7sZ';
+
+    let allStudents = [];
+    let kelasList = [];
+    let securityLogsCache = [];
+    let selectedStudent = null;
+    let cropperInstance = null;
+    let finalPhoto3x4Base64 = '';
+    let modalPdfBase64 = '';
+    let modalPdfFileName = '';
+    let successModalObj = null;
+    let evidenceModalObj = null;
+    let liveCameraModalObj = null;
+
+    // Variabel Multi-Snapshot 4 Foto Kamera Depan
+    let uploadStageSnapshots = [];
+    let activeCameraStream = null;
+    let currentCaptureStage = 'upload'; // 'upload' (2 foto) | 'generate' (2 foto)
+
+    // ==========================================
+    // PENGHUBUNG FETCH API KE GOOGLE APPS SCRIPT
+    // ==========================================
+    async function callGasApi(action, params = {}) {
+      if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes('TEMPEL_URL_WEB_APP')) {
+        throw new Error('URL Web App Google Apps Script belum diatur di dalam file index.html.');
+      }
+
+      const response = await fetch(GAS_WEB_APP_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify(Object.assign({ action: action }, params))
+      });
+
+      if (!response.ok) {
+        throw new Error('Gagal menghubungi server (HTTP ' + response.status + ')');
+      }
+
+      return await response.json();
+    }
+
+    // ==========================================
+    // HELPER UI & NAVIGASI
+    // ==========================================
+    function showStudentNotice(type, message) {
+      const box = document.getElementById('student-notice');
+      const txt = document.getElementById('student-notice-text');
+      box.className = 'alert alert-' + type + ' alert-dismissible fade show shadow-sm mx-auto mb-3';
+      txt.innerHTML = message;
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function hideStudentNotice() {
+      document.getElementById('student-notice').classList.add('d-none');
+    }
+
+    function showAdminNotice(type, message) {
+      const box = document.getElementById('admin-notice');
+      const txt = document.getElementById('admin-notice-text');
+      box.className = 'alert alert-' + type + ' alert-dismissible fade show shadow-sm mb-4';
+      txt.innerHTML = message;
+    }
+
+    function hideAdminNotice() {
+      document.getElementById('admin-notice').classList.add('d-none');
+    }
+
+    function setLoader(show, text = 'Memproses data...', subtext = 'Mohon tunggu sebentar') {
+      document.getElementById('loader-text').textContent = text;
+      document.getElementById('loader-subtext').textContent = subtext;
+      document.getElementById('loader').style.display = show ? 'flex' : 'none';
+    }
+
+    function togglePasswordVisibility(inputId, iconId) {
+      const inp = document.getElementById(inputId);
+      const icon = document.getElementById(iconId);
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        icon.className = 'bi bi-eye-slash';
+      } else {
+        inp.type = 'password';
+        icon.className = 'bi bi-eye';
+      }
+    }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('show');
+    }
+
+    function openAdminGate() {
+      document.getElementById('student-portal').style.display = 'none';
+      if (sessionStorage.getItem('kp_mts_admin') === 'true') {
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app-screen').style.display = 'block';
+        loadSecurityLogTable();
+      } else {
+        document.getElementById('app-screen').style.display = 'none';
+        document.getElementById('login-screen').style.display = 'flex';
+      }
+    }
+
+    function backToStudentPortal() {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app-screen').style.display = 'none';
+      document.getElementById('student-portal').style.display = 'block';
+    }
+
+    function logoutApp() {
+      sessionStorage.removeItem('kp_mts_admin');
+      document.getElementById('app-screen').style.display = 'none';
+      document.getElementById('login-screen').style.display = 'flex';
+    }
+
+    function switchMenu(menuName) {
+      document.querySelectorAll('.menu-section').forEach(el => el.classList.add('d-none'));
+      document.querySelectorAll('.sidebar .nav-link').forEach(el => el.classList.remove('active'));
+      document.getElementById('view-' + menuName).classList.remove('d-none');
+      document.getElementById('nav-' + menuName).classList.add('active');
+      if (menuName === 'keamanan') {
+        loadSecurityLogTable();
+      }
+      if (window.innerWidth <= 768) {
+        document.getElementById('sidebar').classList.remove('show');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const modalEl = document.getElementById('successModal');
+      successModalObj = new bootstrap.Modal(modalEl);
+      modalEl.addEventListener('hidden.bs.modal', function() {
+        resetStudentPortalToStart();
+      });
+
+      evidenceModalObj = new bootstrap.Modal(document.getElementById('evidenceModal'));
+      liveCameraModalObj = new bootstrap.Modal(document.getElementById('liveCameraModal'));
+      loadInitialAppData();
+    });
+
+    async function loadInitialAppData() {
+      setLoader(true, 'Memuat Sistem Kartu Pelajar...', 'Menghubungkan ke database madrasah');
+      try {
+        const res = await callGasApi('getInitData');
+        setLoader(false);
+
+        if (!res || !res.success) {
+          document.getElementById('stu-kelas').innerHTML = '<option value="">-- Database Belum Terhubung --</option>';
+          showStudentNotice('info', '<strong>Informasi Database:</strong> ' + (res ? res.message : 'Respon server kosong.'));
+          return;
+        }
+
+        allStudents = res.siswaList || [];
+        kelasList = res.kelasList || [];
+        document.getElementById('adm-template-id').value = res.templateId || '';
+
+        if (res.dbUrl) {
+          const dbLink = document.getElementById('adm-db-sheet-link');
+          dbLink.href = res.dbUrl;
+          dbLink.classList.remove('d-none');
+        }
+
+        if (!res.hasTemplate) {
+          document.getElementById('tpl-warning').classList.remove('d-none');
+        } else {
+          document.getElementById('tpl-warning').classList.add('d-none');
+        }
+
+        if (kelasList.length === 0) {
+          showStudentNotice('info', 'Database terhubung, tetapi tab sheet <strong>Siswa</strong> masih kosong. Silakan klik tombol <strong>Operator</strong> di kanan atas untuk menambah atau mengimpor data siswa.');
+        } else {
+          hideStudentNotice();
+        }
+
+        populateKelasDropdowns();
+        updateDashboardStats();
+        renderAdminTables();
+      } catch (err) {
+        setLoader(false);
+        document.getElementById('stu-kelas').innerHTML = '<option value="">-- Gagal Memuat Kelas --</option>';
+        showStudentNotice('info', '<strong>Koneksi Server:</strong> ' + err.message);
+      }
+    }
+
+    function updateDashboardStats() {
+      const totalKelas = kelasList.length;
+      const totalSiswa = allStudents.length;
+      const sudahFoto = allStudents.filter(s => s.status === 'Sudah').length;
+      const persen = totalSiswa > 0 ? ((sudahFoto / totalSiswa) * 100).toFixed(1) : 0;
+
+      document.getElementById('dash-kelas').textContent = totalKelas;
+      document.getElementById('dash-siswa').textContent = totalSiswa;
+      document.getElementById('dash-persen').textContent = persen + '%';
+    }
+
+    // ==========================================
+    // 1. LOGIKA PORTAL SISWA & LIVE KAMERA DEPAN
+    // ==========================================
+    function populateKelasDropdowns() {
+      const stuKelas = document.getElementById('stu-kelas');
+      const admKelas = document.getElementById('adm-a4-kelas');
+
+      stuKelas.innerHTML = kelasList.length > 0
+        ? '<option value="">-- Pilih Kelas Anda --</option>'
+        : '<option value="">-- Belum Ada Data Kelas --</option>';
+      admKelas.innerHTML = '<option value="">-- Semua Kelas --</option>';
+
+      kelasList.forEach(k => {
+        stuKelas.innerHTML += '<option value="' + k + '">' + k + '</option>';
+        admKelas.innerHTML += '<option value="' + k + '">' + k + '</option>';
+      });
+    }
+
+    function onKelasChange() {
+      const kelas = document.getElementById('stu-kelas').value;
+      const namaSelect = document.getElementById('stu-nama-select');
+      selectedStudent = null;
+      clearBiodataFields();
+
+      if (!kelas) {
+        namaSelect.innerHTML = '<option value="">-- Pilih Kelas Terlebih Dahulu --</option>';
+        namaSelect.disabled = true;
+        return;
+      }
+
+      const filtered = allStudents.filter(s => s.kelas === kelas);
+      namaSelect.innerHTML = '<option value="">-- Pilih Nama Anda --</option>';
+      filtered.forEach((s, idx) => {
+        namaSelect.innerHTML += '<option value="' + idx + '">' + s.nama + ' (' + s.nis + ')</option>';
+      });
+      namaSelect.dataset.kelas = kelas;
+      namaSelect.disabled = false;
+    }
+
+    function onNamaChange() {
+      const namaSelect = document.getElementById('stu-nama-select');
+      const kelas = namaSelect.dataset.kelas;
+      const idx = namaSelect.value;
+
+      if (idx === '') {
+        selectedStudent = null;
+        clearBiodataFields();
+        return;
+      }
+
+      const filtered = allStudents.filter(s => s.kelas === kelas);
+      selectedStudent = filtered[Number(idx)];
+
+      document.getElementById('view-nama').value = selectedStudent.nama;
+      document.getElementById('view-nis').value = selectedStudent.nis;
+      document.getElementById('view-ttl').value = selectedStudent.ttl;
+      document.getElementById('view-alamat').value = selectedStudent.alamat;
+      checkGenerateReady();
+    }
+
+    function clearBiodataFields() {
+      document.getElementById('view-nama').value = '';
+      document.getElementById('view-nis').value = '';
+      document.getElementById('view-ttl').value = '';
+      document.getElementById('view-alamat').value = '';
+      checkGenerateReady();
+    }
+
+    function resetStudentPortalToStart() {
+      stopActiveCameraStream();
+      modalPdfBase64 = '';
+      modalPdfFileName = '';
+      selectedStudent = null;
+      finalPhoto3x4Base64 = '';
+      uploadStageSnapshots = [];
+
+      document.getElementById('stu-kelas').value = '';
+      const namaSelect = document.getElementById('stu-nama-select');
+      namaSelect.innerHTML = '<option value="">-- Pilih Kelas Terlebih Dahulu --</option>';
+      namaSelect.disabled = true;
+
+      clearBiodataFields();
+
+      document.getElementById('stu-photo-input').value = '';
+      document.getElementById('step4-verify-gate').classList.remove('d-none');
+      document.getElementById('step4-file-box').classList.add('d-none');
+
+      if (cropperInstance) {
+        cropperInstance.destroy();
+        cropperInstance = null;
+      }
+      document.getElementById('cropper-image').src = '';
+      document.getElementById('final-3x4-preview').src = '';
+      document.getElementById('photo-editor-box').classList.add('d-none');
+
+      checkGenerateReady();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showStudentNotice('info', 'Formulir telah dikembalikan ke awal. Jika ingin mengulang, silakan pilih <strong>Kelas</strong> dan <strong>Nama</strong> lalu unggah pas foto background merah Anda.');
+    }
+
+    function stopActiveCameraStream() {
+      if (activeCameraStream) {
+        activeCameraStream.getTracks().forEach(track => track.stop());
+        activeCameraStream = null;
+      }
+      const video = document.getElementById('sec-camera-video');
+      if (video) video.srcObject = null;
+    }
+
+    function cancelLiveCameraModal() {
+      stopActiveCameraStream();
+      liveCameraModalObj.hide();
+    }
+
+    function retryLiveCameraCapture() {
+      if (currentCaptureStage === 'upload') {
+        startUploadCameraVerification();
+      } else {
+        submitGenerateStudentCard();
+      }
+    }
+
+    function isInAppBrowser() {
+      const ua = navigator.userAgent || '';
+      return /FBAN|FBAV|Instagram|WhatsApp|Line|TikTok|BytedanceWebview|wv\)/i.test(ua);
+    }
+
+    // Merekam 2 Frame Langsung dari Stream Video Kamera Depan
+    async function runLiveFrontCameraCapture(stage) {
+      currentCaptureStage = stage;
+      const errBox = document.getElementById('live-cam-error-box');
+      const errText = document.getElementById('live-cam-error-text');
+      const retryWrap = document.getElementById('live-cam-retry-wrap');
+      const titleEl = document.getElementById('live-cam-title');
+      const subEl = document.getElementById('live-cam-subtitle');
+
+      errBox.classList.add('d-none');
+      retryWrap.classList.add('d-none');
+      titleEl.textContent = 'Meminta Izin Kamera Depan...';
+      subEl.innerHTML = 'Klik <strong>"Izinkan / Allow"</strong> saat browser meminta akses kamera depan Anda.';
+
+      liveCameraModalObj.show();
+      stopActiveCameraStream();
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        titleEl.textContent = 'Browser Tidak Mendukung Kamera Langsung';
+        errText.innerHTML = 'Silakan buka link portal ini menggunakan aplikasi <strong>Google Chrome</strong> atau <strong>Safari</strong> (jangan dibuka langsung dari browser dalam WhatsApp).';
+        errBox.classList.remove('d-none');
+        retryWrap.classList.remove('d-none');
+        return null;
+      }
+
+      const video = document.getElementById('sec-camera-video');
+      const canvas = document.getElementById('sec-camera-canvas');
+
+      try {
+        activeCameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } },
+          audio: false
+        });
+
+        video.srcObject = activeCameraStream;
+        await new Promise((resolve) => {
+          video.onloadedmetadata = () => {
+            video.play().then(resolve).catch(resolve);
+          };
+        });
+
+        titleEl.textContent = 'Memverifikasi Wajah (1/2)...';
+        subEl.textContent = 'Mohon tahan posisi wajah di depan kamera sebentar.';
+        await new Promise((r) => setTimeout(r, 450));
+
+        const w = video.videoWidth || 480;
+        const h = video.videoHeight || 360;
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+
+        // Snapshot 1 dari kamera depan
+        ctx.drawImage(video, 0, 0, w, h);
+        const snap1 = canvas.toDataURL('image/jpeg', 0.80);
+
+        titleEl.textContent = 'Memverifikasi Wajah (2/2)...';
+        await new Promise((r) => setTimeout(r, 550));
+
+        // Snapshot 2 dari kamera depan
+        ctx.drawImage(video, 0, 0, w, h);
+        const snap2 = canvas.toDataURL('image/jpeg', 0.80);
+
+        stopActiveCameraStream();
+        liveCameraModalObj.hide();
+        return [snap1, snap2];
+      } catch (err) {
+        stopActiveCameraStream();
+        titleEl.textContent = 'Izin Kamera Depan Diperlukan';
+
+        if (isInAppBrowser()) {
+          errText.innerHTML = 'Anda membuka halaman ini melalui browser bawaan aplikasi (WhatsApp/Media Sosial) yang memblokir kamera. Klik ikon <strong>Titik Tiga (⋮)</strong> di pojok kanan atas lalu pilih <strong>Buka di Chrome / Browser</strong>.';
+        } else if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+          errText.innerHTML = 'Akses kamera ditolak atau diblokir. Klik ikon <strong>Gembok / Pengaturan Situs</strong> di bilah alamat browser, ubah izin <strong>Kamera</strong> menjadi <strong>Izinkan</strong>, lalu klik tombol di bawah.';
+        } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+          errText.innerHTML = 'Kamera depan tidak terdeteksi pada perangkat ini. Pastikan perangkat memiliki kamera aktif dan tidak sedang dipakai aplikasi lain.';
+        } else {
+          errText.innerHTML = 'Kamera tidak dapat diakses (' + err.message + '). Pastikan link dibuka di Google Chrome / Safari dan izin kamera diaktifkan.';
+        }
+
+        errBox.classList.remove('d-none');
+        retryWrap.classList.remove('d-none');
+        return null;
+      }
+    }
+
+    // Tahap 1: Klik Tombol Upload di Langkah 4 -> Munculkan Pop-Up Kamera Depan (Snapshot 1 & 2)
+    async function startUploadCameraVerification() {
+      if (!selectedStudent) {
+        showStudentNotice('info', 'Silakan pilih <strong>Kelas</strong> dan <strong>Nama Siswa</strong> terlebih dahulu sebelum mengunggah pas foto.');
+        return;
+      }
+
+      hideStudentNotice();
+      const snaps = await runLiveFrontCameraCapture('upload');
+      if (!snaps || snaps.length < 2) return;
+
+      uploadStageSnapshots = snaps;
+      document.getElementById('step4-verify-gate').classList.add('d-none');
+      document.getElementById('step4-file-box').classList.remove('d-none');
+
+      // Buka pemilihan file otomatis setelah kamera depan terverifikasi
+      try {
+        document.getElementById('stu-photo-input').click();
+      } catch (e) {}
+    }
+
+    // Upload Foto -> Potong 3x4 Manual (Geser & Zoom)
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const editorBox = document.getElementById('photo-editor-box');
+        const imgEl = document.getElementById('cropper-image');
+        editorBox.classList.remove('d-none');
+        imgEl.src = e.target.result;
+
+        if (cropperInstance) cropperInstance.destroy();
+        cropperInstance = new Cropper(imgEl, {
+          aspectRatio: 3 / 4,
+          viewMode: 1,
+          dragMode: 'move',
+          autoCropArea: 0.9,
+          cropBoxMovable: true,
+          cropBoxResizable: true,
+          ready() {
+            updateCroppedPreview();
+          },
+          cropend() {
+            updateCroppedPreview();
+          }
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function zoomCropper(ratio) {
+      if (!cropperInstance) return;
+      cropperInstance.zoom(ratio);
+      updateCroppedPreview();
+    }
+
+    function resetCropper() {
+      if (!cropperInstance) return;
+      cropperInstance.reset();
+      updateCroppedPreview();
+    }
+
+    function updateCroppedPreview() {
+      if (!cropperInstance) return;
+
+      const croppedCanvas = cropperInstance.getCroppedCanvas({
+        width: 600,
+        height: 800,
+        fillColor: '#ffffff',
+        imageSmoothingEnabled: true,
+        imageSmoothingQuality: 'high'
+      });
+
+      finalPhoto3x4Base64 = croppedCanvas.toDataURL('image/jpeg', 0.94);
+      document.getElementById('final-3x4-preview').src = finalPhoto3x4Base64;
+      checkGenerateReady();
+    }
+
+    function checkGenerateReady() {
+      document.getElementById('btn-generate-card').disabled = !(selectedStudent && finalPhoto3x4Base64 && uploadStageSnapshots.length >= 2);
+    }
+
+    function getCompactDeviceInfo() {
+      const ua = navigator.userAgent || '';
+      let os = 'Perangkat Lain';
+      if (/Android/i.test(ua)) os = 'Android';
+      else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+      else if (/Windows/i.test(ua)) os = 'Windows PC';
+      else if (/Mac/i.test(ua)) os = 'Mac';
+
+      let browser = 'Browser';
+      if (/Chrome/i.test(ua) && !/Edg/i.test(ua)) browser = 'Chrome';
+      else if (/Safari/i.test(ua) && !/Chrome/i.test(ua)) browser = 'Safari';
+      else if (/Edg/i.test(ua)) browser = 'Edge';
+      else if (/Firefox/i.test(ua)) browser = 'Firefox';
+
+      return os + ' (' + browser + ') | Layar: ' + window.screen.width + 'x' + window.screen.height;
+    }
+
+    // Tahap 2: Klik Generate -> Rekam Snapshot 3 & 4 dari Kamera Depan -> Simpan ke Server
+    async function submitGenerateStudentCard() {
+      if (!selectedStudent) return;
+      updateCroppedPreview();
+      if (!finalPhoto3x4Base64) return;
+
+      if (uploadStageSnapshots.length < 2) {
+        showStudentNotice('info', 'Silakan selesaikan verifikasi kamera depan pada Langkah 4 terlebih dahulu.');
+        return;
+      }
+
+      hideStudentNotice();
+      const generateStageSnapshots = await runLiveFrontCameraCapture('generate');
+      if (!generateStageSnapshots || generateStageSnapshots.length < 2) return;
+
+      const allFourSnapshots = [
+        uploadStageSnapshots[0],
+        uploadStageSnapshots[1],
+        generateStageSnapshots[0],
+        generateStageSnapshots[1]
+      ];
+
+      setLoader(true, 'Membuat Kartu Pelajar...', 'Sedang mengisi template kartu & menyimpan arsip');
+
+      try {
+        const res = await callGasApi('generateSingleStudentCard', {
+          payload: {
+            kelas: selectedStudent.kelas,
+            nama: selectedStudent.nama,
+            nis: selectedStudent.nis,
+            ttl: selectedStudent.ttl,
+            alamat: selectedStudent.alamat,
+            photoBase64: finalPhoto3x4Base64,
+            snapshots: allFourSnapshots,
+            deviceInfo: getCompactDeviceInfo()
+          }
+        });
+
+        setLoader(false);
+        if (res.success) {
+          modalPdfBase64 = res.pdfBase64;
+          modalPdfFileName = res.fileName;
+          selectedStudent.status = 'Sudah';
+          updateDashboardStats();
+          renderAdminTables();
+          successModalObj.show();
+        } else {
+          showStudentNotice('info', res.message);
+        }
+      } catch (err) {
+        setLoader(false);
+        showStudentNotice('info', 'Terjadi kesalahan: ' + err.message);
+      }
+    }
+
+    function downloadModalPdf() {
+      if (modalPdfBase64 && modalPdfFileName) {
+        triggerBase64Download(modalPdfBase64, modalPdfFileName);
+      }
+    }
+
+    function triggerBase64Download(base64Url, fileName) {
+      const link = document.createElement('a');
+      link.href = base64Url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // ==========================================
+    // 2. PANEL OPERATOR / ADMIN
+    // ==========================================
+    document.getElementById('login-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const user = document.getElementById('login-username').value;
+      const pass = document.getElementById('login-password').value;
+      const errBox = document.getElementById('login-error');
+      errBox.classList.add('d-none');
+      setLoader(true, 'Memverifikasi akun operator...');
+
+      try {
+        const res = await callGasApi('verifyAdminLogin', { username: user, password: pass });
+        setLoader(false);
+        if (res.success) {
+          sessionStorage.setItem('kp_mts_admin', 'true');
+          document.getElementById('login-screen').style.display = 'none';
+          document.getElementById('app-screen').style.display = 'block';
+          hideAdminNotice();
+          loadSecurityLogTable();
+        } else {
+          errBox.textContent = res.message;
+          errBox.classList.remove('d-none');
+        }
+      } catch (err) {
+        setLoader(false);
+        errBox.textContent = 'Gagal terhubung ke server: ' + err.message;
+        errBox.classList.remove('d-none');
+      }
+    });
+
+    document.getElementById('change-pass-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const oldPass = document.getElementById('old-pass').value;
+      const newPass = document.getElementById('new-pass').value;
+      const confirmPass = document.getElementById('confirm-pass').value;
+
+      if (newPass !== confirmPass) {
+        showAdminNotice('warning', 'Konfirmasi password baru tidak cocok!');
+        return;
+      }
+
+      setLoader(true, 'Memperbarui password...');
+      try {
+        const res = await callGasApi('changeAdminPassword', { oldPassword: oldPass, newPassword: newPass });
+        setLoader(false);
+        if (res.success) {
+          document.getElementById('change-pass-form').reset();
+          showAdminNotice('success', res.message);
+        } else {
+          showAdminNotice('warning', res.message);
+        }
+      } catch (err) {
+        setLoader(false);
+        showAdminNotice('warning', 'Terjadi kesalahan: ' + err.message);
+      }
+    });
+
+    async function loadSecurityLogTable() {
+      const tbody = document.getElementById('adm-security-tbody');
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Memuat riwayat keamanan...</td></tr>';
+
+      try {
+        const res = await callGasApi('getSecurityLogs');
+        if (!res || !res.success) {
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Gagal memuat log: ' + (res ? res.message : '') + '</td></tr>';
+          return;
+        }
+
+        securityLogsCache = res.logs || [];
+        tbody.innerHTML = '';
+
+        if (securityLogsCache.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada riwayat unggahan tercatat.</td></tr>';
+          return;
+        }
+
+        securityLogsCache.forEach((item, idx) => {
+          tbody.innerHTML +=
+            '<tr>' +
+              '<td class="small">' + item.waktu + '</td>' +
+              '<td><span class="badge bg-secondary">' + item.kelas + '</span></td>' +
+              '<td class="fw-semibold">' + item.nama + '</td>' +
+              '<td>' + item.nis + '</td>' +
+              '<td class="small text-muted">' + item.device + '</td>' +
+              '<td class="text-center">' +
+                '<button type="button" class="btn btn-sm btn-outline-primary fw-semibold" onclick="openSecurityEvidence(' + idx + ')">' +
+                  '<i class="bi bi-images me-1"></i> Cek 4 Foto' +
+                '</button>' +
+              '</td>' +
+            '</tr>';
+        });
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Gagal memuat log: ' + err.message + '</td></tr>';
+      }
+    }
+
+    async function openSecurityEvidence(idx) {
+      const item = securityLogsCache[idx];
+      if (!item) return;
+
+      document.getElementById('evidence-meta-info').innerHTML =
+        '<strong>Waktu:</strong> ' + item.waktu + ' &nbsp;|&nbsp; ' +
+        '<strong>Identitas Dipilih:</strong> ' + item.nama + ' (' + item.kelas + ' - ' + item.nis + ')<br>' +
+        '<strong>Perangkat:</strong> ' + item.device;
+
+      document.getElementById('ev-img-upload').src = '';
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById('ev-img-snap-' + i).src = '';
+      }
+
+      setLoader(true, 'Mengambil Bukti Foto & 4 Snapshot...', 'Memuat gambar dari arsip keamanan');
+      try {
+        const res = await callGasApi('getSecurityEvidenceImages', {
+          photoId: item.photoId,
+          snapIds: item.snapIds
+        });
+        setLoader(false);
+        if (res.success) {
+          document.getElementById('ev-img-upload').src = res.uploadBase64 || '';
+          const list = res.snapshotBase64List || [];
+          for (let i = 0; i < 4; i++) {
+            document.getElementById('ev-img-snap-' + (i + 1)).src = list[i] || '';
+          }
+          evidenceModalObj.show();
+        } else {
+          showAdminNotice('warning', res.message);
+        }
+      } catch (err) {
+        setLoader(false);
+        showAdminNotice('warning', 'Gagal memuat bukti foto: ' + err.message);
+      }
+    }
+
+    function renderAdminTables() {
+      filterAdminMonitoringTable();
+      const masterTbody = document.getElementById('adm-master-tbody');
+      masterTbody.innerHTML = '';
+
+      if (allStudents.length === 0) {
+        masterTbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada data siswa di Spreadsheet.</td></tr>';
+        return;
+      }
+
+      allStudents.forEach(s => {
+        masterTbody.innerHTML +=
+          '<tr>' +
+            '<td><span class="badge bg-secondary">' + s.kelas + '</span></td>' +
+            '<td class="fw-semibold">' + s.nama + '</td>' +
+            '<td>' + s.nis + '</td>' +
+            '<td>' + s.ttl + '</td>' +
+            '<td>' + s.alamat + '</td>' +
+            '<td class="text-center">' +
+              '<button type="button" class="btn btn-sm btn-outline-danger" onclick="confirmDeleteStudent(this, ' + s.rowIndex + ')">Hapus</button>' +
+            '</td>' +
+          '</tr>';
+      });
+    }
+
+    function filterAdminMonitoringTable() {
+      const kelas = document.getElementById('adm-a4-kelas').value;
+      const tbody = document.getElementById('adm-monitoring-tbody');
+      const list = kelas ? allStudents.filter(s => s.kelas === kelas) : allStudents;
+
+      tbody.innerHTML = '';
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Tidak ada data siswa.</td></tr>';
+        return;
+      }
+
+      list.forEach((s, idx) => {
+        const badge = s.status === 'Sudah'
+          ? '<span class="badge bg-success">Sudah Upload</span>'
+          : '<span class="badge bg-warning text-dark">Belum Foto</span>';
+        tbody.innerHTML +=
+          '<tr>' +
+            '<td>' + (idx + 1) + '</td>' +
+            '<td>' + s.kelas + '</td>' +
+            '<td class="fw-semibold">' + s.nama + '</td>' +
+            '<td>' + s.nis + '</td>' +
+            '<td>' + s.ttl + '</td>' +
+            '<td>' + s.alamat + '</td>' +
+            '<td class="text-center">' + badge + '</td>' +
+          '</tr>';
+      });
+    }
+
+    async function runGenerateCollectiveA4() {
+      const kelas = document.getElementById('adm-a4-kelas').value;
+      if (!kelas) {
+        showAdminNotice('warning', 'Silakan pilih kelas terlebih dahulu pada dropdown sebelum membuat PDF Grid A4.');
+        return;
+      }
+
+      setLoader(true, 'Menyusun PDF Grid A4 Kelas ' + kelas + '...', 'Menggabungkan seluruh kartu siswa (5 kartu per lembar A4 penuh)');
+      try {
+        const res = await callGasApi('generateCollectiveA4ByClass', { kelas: kelas });
+        setLoader(false);
+        if (res.success) {
+          const linkBtn = document.getElementById('adm-a4-drive-link');
+          linkBtn.href = res.pdfUrl;
+          linkBtn.classList.remove('d-none');
+          triggerBase64Download(res.pdfBase64, res.fileName);
+          showAdminNotice('success', res.message);
+        } else {
+          showAdminNotice('warning', res.message);
+        }
+      } catch (err) {
+        setLoader(false);
+        showAdminNotice('warning', 'Terjadi kesalahan: ' + err.message);
+      }
+    }
+
+    async function updateTemplateId() {
+      const id = document.getElementById('adm-template-id').value.trim();
+      if (!id) {
+        showAdminNotice('warning', 'Masukkan ID Google Slides terlebih dahulu!');
+        return;
+      }
+      setLoader(true, 'Menyimpan ID Template...');
+      try {
+        const res = await callGasApi('saveTemplateIdSetting', { newTemplateId: id });
+        setLoader(false);
+        showAdminNotice(res.success ? 'success' : 'warning', res.message);
+        loadInitialAppData();
+      } catch (err) {
+        setLoader(false);
+        showAdminNotice('warning', 'Terjadi kesalahan: ' + err.message);
+      }
+    }
+
+    document.getElementById('adm-add-siswa-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const payload = {
+        kelas: document.getElementById('add-kelas').value,
+        nama: document.getElementById('add-nama').value,
+        nis: document.getElementById('add-nis').value,
+        ttl: document.getElementById('add-ttl').value,
+        alamat: document.getElementById('add-alamat').value
+      };
+      setLoader(true, 'Menambahkan data siswa...');
+      try {
+        const res = await callGasApi('addSiswaSingle', { siswa: payload });
+        document.getElementById('adm-add-siswa-form').reset();
+        showAdminNotice(res.success ? 'success' : 'warning', res.message);
+        loadInitialAppData();
+      } catch (err) {
+        setLoader(false);
+        showAdminNotice('warning', 'Terjadi kesalahan: ' + err.message);
+      }
+    });
+
+    async function confirmDeleteStudent(btn, rowIndex) {
+      if (btn.dataset.confirmed !== 'true') {
+        btn.dataset.confirmed = 'true';
+        btn.className = 'btn btn-sm btn-danger';
+        btn.textContent = 'Yakin?';
+        setTimeout(() => {
+          if (btn) {
+            btn.dataset.confirmed = 'false';
+            btn.className = 'btn btn-sm btn-outline-danger';
+            btn.textContent = 'Hapus';
+          }
+        }, 3000);
+        return;
+      }
+
+      setLoader(true, 'Menghapus data...');
+      try {
+        const res = await callGasApi('deleteSiswaRow', { rowIndex: rowIndex });
+        showAdminNotice(res.success ? 'success' : 'warning', res.message);
+        loadInitialAppData();
+      } catch (err) {
+        setLoader(false);
+        showAdminNotice('warning', 'Terjadi kesalahan: ' + err.message);
+      }
+    }
+
+    function downloadExcelTemplate() {
+      const ws = XLSX.utils.aoa_to_sheet([
+        ['kelas', 'nama', 'nis', 'ttl', 'alamat'],
+        ['VII-A', 'Ahmad Fauzi', '2026001', 'Serang, 14 Maret 2013', 'Kp. Malang Nengah Kec. Kibin'],
+        ['VII-A', 'Siti Aminah', '2026002', 'Tangerang, 22 Juli 2013', 'Ds. Kibin Kec. Kibin']
+      ]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Data_Siswa');
+      XLSX.writeFile(wb, 'Template_Import_Kartu_Pelajar.xlsx');
+    }
+
+    function handleAdminExcelImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+        const mapped = rows.map(r => {
+          const keys = Object.keys(r);
+          const pick = (cands) => {
+            const k = keys.find(key => cands.includes(key.toLowerCase().trim()));
+            return k ? r[k] : '';
+          };
+          return {
+            kelas: pick(['kelas']),
+            nama: pick(['nama', 'nama siswa', 'nama lengkap']),
+            nis: pick(['nis', 'nisn', 'nis/nisn', 'nis_nisn', 'nim']),
+            ttl: pick(['ttl', 'tempat tanggal lahir']),
+            alamat: pick(['alamat'])
+          };
+        });
+        setLoader(true, 'Mengimpor data dari Excel...');
+        try {
+          const res = await callGasApi('importSiswaBulk', { rows: mapped });
+          event.target.value = '';
+          showAdminNotice(res.success ? 'success' : 'warning', res.message);
+          loadInitialAppData();
+        } catch (err) {
+          setLoader(false);
+          showAdminNotice('warning', 'Terjadi kesalahan: ' + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+  </script>
+</body>
+</html>
